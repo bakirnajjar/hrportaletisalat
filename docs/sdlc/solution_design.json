@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.1",
+  "stage": "solution_design",
+  "source_references": [
+    {"source_type":"user_story","source_id":"user_story","locator":"characters 0-8000","excerpt":"Create HR Portal for Etisalat UAE"},
+    {"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"},
+    {"source_type":"stage_output","source_id":"ui_analysis","locator":"offset 0"}
+  ],
+  "assumptions": [
+    "Confirmed by the user: the first release is a TypeScript browser portal and API, using existing corporate OIDC SSO, PostgreSQL, Azure Container Apps and managed PostgreSQL.",
+    "Confirmed by the user: HR access comes only from a trusted, validated, configured OIDC HR group/role claim; absence of that claim never grants HR, but a valid bound non-HR subject without it may read their own record.",
+    "Confirmed by the user: HR assigns an immutable, stable OIDC subject to an employee record at creation or on later update; ownership is never inferred from name, email or employee-supplied identity.",
+    "Confirmed by the user: the six fields are employee number and full name, work email and phone, job title and department name. HR creates, reads and updates records; employees read their own record only. Leave, approvals, compensation, employment documents, deactivation and deletion are excluded.",
+    "Approved UI predecessor is not_applicable because no inspectable UI was supplied; proposed screens are design choices, not observed interface evidence. No organizational standards or existing implementation are asserted.",
+    "Proposed technical bounds, optional blank phone, version-checked updates, session lifetimes, and hosting topology are engineering design choices subject to owner review, not confirmed corporate policy."
+  ],
+  "open_questions": [
+    {"question":"What are the actual corporate OIDC issuer, client registration and redirect URI, exact trusted HR claim path/value, and approved process for HR to verify a subject before assignment?","blocking":false,"context":"Must be configured and approved before production identity integration; mocks and placeholders suffice for design and isolated implementation."},
+    {"question":"What corporate entry point, network/DNS/TLS placement, identity-secret rotation, privacy, security, accessibility, retention/audit, localization and backup/recovery requirements apply?","blocking":false,"context":"No organizational knowledge source was available. Obtain owner approvals before production rollout; revisit this design if policy differs."},
+    {"question":"Are the proposed field limits, blank phone behavior, preprovisioned unbound records, session/claim refresh limits, and operational targets acceptable?","blocking":false,"context":"Current values are tentative engineering choices, not personnel-data or SLO policy."}
+  ],
+  "architecture_summary": "First-release boundary: HR creates, lists, reads and updates employee profiles; an authenticated employee reads only a record bound to their validated identity. Six fields cover identity (employeeNumber, fullName), contact (workEmail, phone), job (jobTitle), and department (departmentName); no leave, approvals, compensation, documents, bulk import, deactivation, delete or employee write workflow. Components: React/Vite TypeScript browser UI served on the same origin as a Node.js/Fastify TypeScript BFF/API, shared Zod request/response contracts, OIDC login/session module, centralized HR-versus-self authorization policy, PostgreSQL repository, migration job, and redacted diagnostics/health module. A pinned pnpm workspace separates apps/web, apps/api, packages/contracts and db/migrations. Corporate OIDC authorization-code plus PKCE and one-time state/nonce/correlation transactions validate issuer, signature, audience, expiry and subject; the API trusts only the configured, validated exact HR group/role claim. Missing or nonmatching HR claim yields employee role, not HR; bound non-HR subjects may still self-read. Opaque HttpOnly Secure SameSite=Lax cookie represents a digest-only PostgreSQL server session; POST/PATCH/logout require same-origin CSRF protection. HR routes authorize before lookup; /api/v1/me/employee resolves only validated (issuer,sub) to a unique immutable HR-assigned subject binding, never email/name or client identity. HTTPS JSON contracts: GET /auth/login, GET /auth/callback, POST /auth/logout, GET /api/v1/session, GET /api/v1/session/csrf; HR GET/POST /api/v1/hr/employees, GET/PATCH /api/v1/hr/employees/{id}; GET /api/v1/me/employee with no selectable record ID. HR list uses bounded opaque cursor (limit 1-50, default 20); POST returns 201 and Location; detail/PATCH return ETag and PATCH requires If-Match version. Create accepts six fields and optional oidcSubject; PATCH accepts only mutable name, contact, job, department and initial subject assignment, never employee number or reassignment; self response omits subject and HR-only metadata. Error envelope {error:{code,message},requestId} returns 401 for missing session, 403 for non-HR HR route/invalid CSRF, 400 for invalid payload, 404 for absent HR record or unbound self, 409 for uniqueness/stale version/immutable subject and 428 for missing precondition, without foreign-record or sensitive detail disclosure. Tentative validation: employee number 1-64, full name 1-200, work email 1-254 basic email syntax, phone null or 1-32, job title/department 1-120, opaque subject 1-255; trim/NFC and reject unknown keys. PostgreSQL employees has UUID, unique case-normalized immutable number, six fields, version and UTC timestamps; employee_oidc_bindings has employee_id primary key, unique (issuer,subject), insert-only assignment protected by privileges/trigger and transaction; web_sessions stores digest, issuer, subject, role and expiry; oidc_login_transactions stores one-time PKCE/state/nonce and expiry. Forward-only reviewed migrations, clean/previous-schema tests, exclusive migration lock, additive-before-app deployment, TLS/certificate verification and separate least-privilege runtime/migration credentials protect state. One Container App serves UI/API behind an owner-approved corporate entry point, with a separate locked migration job and private-access managed PostgreSQL; managed identity and Key Vault-backed secret references supply credentials, not source/image/logs. Bound DB pools, query timeouts, capped read retries (never uncertain-write replay), no-store profile responses, safe readiness/liveness, backup/restore rehearsal, controlled revision rollout and alerts address operations. Log only request ID, route template, coarse operation, status/duration/error/dependency state; never tokens, subjects, record IDs, employee PII or payloads. Decisions: same-origin BFF instead of cross-origin browser tokens reduces exposure; OIDC and revocable DB sessions instead of local passwords/stateless sessions match SSO and revocation needs; immutable subject binding instead of email/name matching prevents ownership confusion; relational constrained PostgreSQL and self-only endpoint instead of ID-based employee reads limit cross-record access; version-checked PATCH instead of last-write-wins protects edits; private DB/parameterized corporate ingress instead of assumed public connectivity limits exposure. No UI is claimed observed, no provider configuration or organizational policy is invented; implementation and production approvals remain future work.",
+  "tech_stack": {
+    "languages": ["TypeScript", "SQL"],
+    "frameworks": ["React 19", "Vite", "Fastify 5", "Zod", "openid-client", "pg", "node-pg-migrate"],
+    "runtime": "Node.js 24 LTS (future implementation; pin versions in lockfile)",
+    "package_manager": "pnpm via Corepack; pin packageManager and lockfile"
+  },
+  "hosting": {
+    "kind": "azure_container_apps",
+    "notes": "Proposed VNet-integrated Container Apps workload-profile environment with owner-approved corporate entry point, managed PostgreSQL Flexible Server with private networking/DNS, and separate migration job. Production access topology, issuer, HR claim, secret/rotation and recovery policy require owner approval; no deployment is performed."
+  },
+  "quality_gates": {
+    "build": ["corepack pnpm install --frozen-lockfile", "corepack pnpm typecheck", "corepack pnpm build"],
+    "test": ["corepack pnpm test"],
+    "lint": ["corepack pnpm lint"]
+  },
+  "tasks": [
+    {
+      "id":"TASK-001","title":"Establish the TypeScript workspace and API contracts","description":"Create a pinned pnpm/TypeScript workspace with React/Vite apps/web, Fastify apps/api, shared Zod HTTP contracts and baseline typecheck/lint/test/build scripts. Define basic employee-field DTOs and safe errors; no record operation yet.",
+      "requirement_ids":["REQ-001","REQ-002","REQ-003","REQ-004","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["Frozen-lockfile install, typecheck, lint and build succeed; shared contracts represent employee number/full name, work email/phone, job title and department name, with no compensation/document/leave fields."],
+      "depends_on":[],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"},{"source_type":"user_story","source_id":"user_story","locator":"characters 0-8000"}]
+    },
+    {
+      "id":"TASK-002","title":"Migrate and test employee profile persistence","description":"Add reviewed PostgreSQL migration and parameterized repository for employee UUID, unique immutable normalized employee number, full name, work email, nullable phone, job title, department name, timestamps and version. Add restrictive runtime versus migration DB roles.",
+      "requirement_ids":["REQ-001","REQ-003","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["Clean-database migration and repository tests insert, reload and change each of the four approved categories; duplicate normalized employee numbers fail, and a version-checked update cannot change employee number. No delete/deactivation workflow exists."],
+      "depends_on":["TASK-001"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-003","title":"Enforce immutable HR-assigned subject bindings","description":"Migrate employee_oidc_bindings; add transaction-safe insert-only (configured issuer, HR-supplied subject) assignment, uniqueness and DB privilege/trigger protection against reassignment. Unbound records are possible; never match by email/name.",
+      "requirement_ids":["REQ-001","REQ-003","REQ-004","REQ-005","REQ-007"],
+      "acceptance_criteria":["A binding can be inserted once by the authorized service, is unique across employees, resolves only its assigned record, and cannot be cleared, replaced or inserted for a second employee; failed transactions leave existing bindings unchanged."],
+      "depends_on":["TASK-002"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-004","title":"Validate corporate OIDC login","description":"Implement Fastify OIDC authorization-code plus PKCE login/callback with configured issuer/client/redirect and one-time expiring PostgreSQL state/nonce/correlation transaction; verify token signature, issuer, audience, expiry and nonempty subject with mockable issuer configuration.",
+      "requirement_ids":["REQ-001","REQ-002","REQ-003","REQ-004","REQ-005","REQ-006","REQ-007"],
+      "acceptance_criteria":["A mock issuer completes a valid login; invalid state, correlation, nonce, signature, issuer, audience, expiry or missing subject never creates an authenticated identity. No provider URL, credential or claim value is hard-coded."],
+      "depends_on":["TASK-001","TASK-002"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-005","title":"Store sessions and guard browser mutations","description":"Persist opaque server-side session digests in PostgreSQL; grant HR only on exact configured trusted group/role claim in validated OIDC identity. Implement secure HttpOnly same-origin cookie, expiry/revocation/logout, /api/v1/session, CSRF token check for unsafe requests, no-store responses and startup failure if trusted-claim configuration is absent.",
+      "requirement_ids":["REQ-001","REQ-002","REQ-003","REQ-004","REQ-005","REQ-006","REQ-007"],
+      "acceptance_criteria":["A valid identity without matching HR claim receives employee session (not HR); forged/unvalidated identity creates none; missing/malformed/nonmatching claim never confers HR. Expired/revoked sessions and missing CSRF on writes are rejected; cookie contains no identity/raw token and responses expose no OIDC token."],
+      "depends_on":["TASK-004"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-006","title":"Centralize HR and self-record authorization","description":"Add route/service policy requiring HR for every /api/v1/hr/* operation before record lookup; resolve /api/v1/me/employee only from validated session (issuer,sub) binding. Never accept identity or role from client JSON or URL.",
+      "requirement_ids":["REQ-001","REQ-002","REQ-003","REQ-004","REQ-005","REQ-006","REQ-007"],
+      "acceptance_criteria":["Policy tests deny non-HR HR reads/writes before lookup, allow bound non-HR self-read even without HR claim, return no record for unbound subjects, and cannot be redirected to another subject by changing an ID/body. Missing trusted HR claim does not block bound self-read."],
+      "depends_on":["TASK-003","TASK-005"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-007","title":"Implement HR employee creation API","description":"Implement POST /api/v1/hr/employees with strict shared validation, employee insert and optional HR subject assignment in one transaction; map number/subject uniqueness to safe 409 errors.",
+      "requirement_ids":["REQ-001","REQ-006","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["HR POST returns 201/Location and a reloadable persisted record with all four categories; optional subject binds only to configured issuer; invalid fields or duplicate number/subject leave no partial row, while a non-HR POST is 403 with no insert."],
+      "depends_on":["TASK-002","TASK-003","TASK-006"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-008","title":"Implement HR list and detail read APIs","description":"Implement HR-only bounded cursor list and GET /api/v1/hr/employees/{id}; use stable pagination, safe response shapes and 404 for absent records.",
+      "requirement_ids":["REQ-002","REQ-005","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["HR can page and load a seeded record with saved identity, contact, job and department fields; an employee gets 403 for list/detail regardless of whether the target ID exists and sees no record metadata."],
+      "depends_on":["TASK-002","TASK-006"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-009","title":"Implement conditional HR update API","description":"Implement PATCH /api/v1/hr/employees/{id} with allowed-field-only validation, atomic version/ETag concurrency, optional insert-only subject assignment and immutable employee number/assigned subject.",
+      "requirement_ids":["REQ-003","REQ-007","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["An HR edit to each mutable category persists and is visible through HR read; missing/stale version, attempted number or assigned-subject replacement, invalid payload and conflicting subject cannot silently change saved data; employee PATCH is 403 without mutation."],
+      "depends_on":["TASK-002","TASK-003","TASK-006","TASK-008"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-010","title":"Implement bound employee self-read API","description":"Implement GET /api/v1/me/employee using current (issuer,sub) binding lookup; return self-safe profile fields without arbitrary ID, subject or HR-only metadata.",
+      "requirement_ids":["REQ-004","REQ-005","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["A bound valid non-HR session with no HR claim reads exactly its own persisted four-category details; another record cannot be selected through URL, query or body; an unbound session receives OWN_RECORD_NOT_LINKED without disclosure."],
+      "depends_on":["TASK-002","TASK-003","TASK-006"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-011","title":"Exercise negative authorization and mutation tests","description":"Add route/service integration tests with two synthetic employees and HR, non-HR, expired and unbound mock identities; verify denial paths against DB snapshots before and after requests.",
+      "requirement_ids":["REQ-005","REQ-006","REQ-007"],
+      "acceptance_criteria":["Employee list/detail access to another record is denied without disclosure; employee create is denied with row count unchanged; employee PATCH on own and foreign record is denied with values/version unchanged. Missing/nonmatching HR claim does not grant HR, while bound non-HR without HR claim can self-read; forged identity, foreign-subject input and unbound self-read cannot reveal records."],
+      "depends_on":["TASK-007","TASK-008","TASK-009","TASK-010"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-012","title":"Build the same-origin portal shell","description":"Serve React assets through Fastify, add login/logout and session-aware navigation to HR or My record; keep CSRF in memory and requests same-origin, with accessible error/loading states and no browser token storage. These are proposed, not observed screens.",
+      "requirement_ids":["REQ-001","REQ-002","REQ-003","REQ-004","REQ-005","REQ-006","REQ-007"],
+      "acceptance_criteria":["Mock HR and non-HR sessions navigate to their respective routes; signed-out users are offered login; non-HR UI has no HR actions or arbitrary employee-ID input. A direct unauthorized request is still rejected by API policy."],
+      "depends_on":["TASK-001","TASK-005","TASK-006"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"},{"source_type":"stage_output","source_id":"ui_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-013","title":"Build HR employee list and detail views","description":"Implement proposed paginated HR list and record detail screens displaying all six selected fields and safe empty/error states from HR read APIs.",
+      "requirement_ids":["REQ-002","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["Mock HR can page, select a saved employee and see employee number/name, work email/phone, job title and department name; non-HR has no list/detail navigation and direct API calls remain forbidden."],
+      "depends_on":["TASK-008","TASK-012"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"},{"source_type":"stage_output","source_id":"ui_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-014","title":"Build HR create form","description":"Implement a proposed HR-only record form for the six selected fields and optional exact subject assignment, with inline validation/safe conflict feedback and navigation to saved detail.",
+      "requirement_ids":["REQ-001","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["Mock HR submits an employee with four categories, receives a created detail view and sees the same persisted values after refresh; optional subject is not derived from name/email; failed validation/409 shows no false success. Employee UI cannot create."],
+      "depends_on":["TASK-007","TASK-012","TASK-013"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"},{"source_type":"stage_output","source_id":"ui_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-015","title":"Build HR edit form","description":"Add proposed HR-only editable basic fields and optional initial subject assignment to detail view; send If-Match version and handle conflicts by prompting refresh, with no number/reassignment control.",
+      "requirement_ids":["REQ-003","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["HR changes each mutable category and sees it after reload; conflicting stale edit leaves latest server version intact and displays conflict; assigned subject and employee number cannot be edited in UI or API. Employee sees no edit affordance."],
+      "depends_on":["TASK-009","TASK-012","TASK-013"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"},{"source_type":"stage_output","source_id":"ui_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-016","title":"Build read-only employee My record","description":"Load /api/v1/me/employee, render six approved fields and a non-disclosing unbound/error state; offer no self-service create/edit or record-ID selector. Screen is proposed, not observed.",
+      "requirement_ids":["REQ-004","REQ-005","REQ-006","REQ-007","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["A bound non-HR user without HR claim sees only their own saved fields after refresh; unbound user sees no other profile; there is no create, edit or lookup control, and API negative tests still enforce denial."],
+      "depends_on":["TASK-010","TASK-012"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"},{"source_type":"stage_output","source_id":"ui_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-017","title":"Verify first-release journeys end to end","description":"Add isolated browser/API/PostgreSQL tests for mock OIDC HR create/read/update and non-HR self-read; repeat with second employee to check cross-record isolation and persistence across four categories.",
+      "requirement_ids":["REQ-001","REQ-002","REQ-003","REQ-004","REQ-005","REQ-006","REQ-007","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["Automated test starts from a fresh schema, verifies all four categories survive save/reload/update, checks own versus foreign views and denied employee POST/PATCH with unchanged database, and finishes without an IdP production credential or real employee data."],
+      "depends_on":["TASK-011","TASK-013","TASK-014","TASK-015","TASK-016"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"},{"source_type":"stage_output","source_id":"ui_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-018","title":"Package app and gate builds","description":"Produce pinned non-root container packaging for same-origin Fastify/React; add CI frozen install, lint, typecheck, tests, build, container smoke and clean/previous-schema migration checks.",
+      "requirement_ids":["REQ-001","REQ-002","REQ-003","REQ-004","REQ-005","REQ-006","REQ-007","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["A local container serves static UI and health endpoints, all CI checks including authorization/persistence tests pass, migration job is separately runnable, and image/logs contain no credentials or sample employee PII."],
+      "depends_on":["TASK-001","TASK-017"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    },
+    {
+      "id":"TASK-019","title":"Prepare parameterized Container Apps deployment","description":"Add reviewed infrastructure/deployment definitions for Container Apps, private-access managed PostgreSQL, managed identity/secret references, separate locked migration job, readiness/liveness, bounded DB pool and PII-free diagnostics. Parameterize corporate entry point, issuer/client/HR claim and private network; do not invent production values or deploy without owner approvals.",
+      "requirement_ids":["REQ-001","REQ-002","REQ-003","REQ-004","REQ-005","REQ-006","REQ-007","REQ-008","REQ-009","REQ-010","REQ-011"],
+      "acceptance_criteria":["IaC validation and authorized nonproduction smoke exercise (or documented locally reproducible test with placeholders until access is provided) show migration lock, TLS/DB readiness, secure secret injection, generic health responses and redacted logs; unknown production values are explicit required inputs, not hard-coded defaults. No production rollout is claimed complete."],
+      "depends_on":["TASK-002","TASK-005","TASK-018"],"source_references":[{"source_type":"stage_output","source_id":"requirements_analysis","locator":"offset 0"}]
+    }
+  ],
+  "coverage_dispositions": []
+}
