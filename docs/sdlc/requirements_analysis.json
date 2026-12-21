@@ -1,0 +1,192 @@
+{
+  "schema_version": "1.0",
+  "stage": "requirements_analysis",
+  "source_references": [
+    {
+      "source_type": "user_story",
+      "source_id": "user_story",
+      "locator": "characters 0-16000",
+      "excerpt": "Create HR Portal for Etisalat UAE"
+    }
+  ],
+  "assumptions": [
+    "Confirmed by the user during assessment (C1): The first release covers employee profiles and HR records only. Leave workflows and approvals are outside this release.",
+    "Confirmed by the user during assessment (C2): HR staff manage employee records; employees may view only their own records. Employee access is view-only, with no self-service record creation or updates.",
+    "Confirmed by the user during assessment (C3): Records contain basic identity, contact, job, and department details only. Employment documents and compensation are outside this release; individual fields and validation rules have not been specified.",
+    "Confirmed by the user during assessment (C4): HR staff may create, view, and update employee records. Record deactivation and deletion are outside this release."
+  ],
+  "open_questions": [
+    {
+      "question": "Which exact fields, formats, and validation rules comprise the basic identity, contact, job, and department categories?",
+      "blocking": false,
+      "context": "Field-level choices are deferred to design; the four categories are confirmed by the user."
+    },
+    {
+      "question": "How should employee accounts be provisioned and matched to their own records, and which sign-in mechanism should be used?",
+      "blocking": false,
+      "context": "The ownership and access boundary is confirmed; its technical implementation is not specified."
+    },
+    {
+      "question": "Are there additional organizational security, accessibility, privacy, retention, localization, or integration standards?",
+      "blocking": false,
+      "context": "No organizational knowledge-library tools or such standards were available as evidence; no targets or obligations are asserted here."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "statement": "The Etisalat UAE HR portal shall allow HR staff to create an employee record containing the confirmed basic detail categories.",
+      "acceptance_criteria": [
+        "Given an HR staff member and basic employee identity, contact, job, and department details, when the HR staff member creates a record, then the portal saves a new employee record that HR staff can subsequently view."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "statement": "The Etisalat UAE HR portal shall allow HR staff to view an existing employee record.",
+      "acceptance_criteria": [
+        "Given an existing employee record and an HR staff member, when the HR staff member requests that record, then the portal shows its saved basic employee details."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "statement": "The Etisalat UAE HR portal shall allow HR staff to update an existing employee record's basic details.",
+      "acceptance_criteria": [
+        "Given an existing employee record and an HR staff member, when the HR staff member changes a basic detail in that record, then the saved change appears when HR staff subsequently view the record."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-004",
+      "statement": "The Etisalat UAE HR portal shall allow an employee to view their own employee record.",
+      "acceptance_criteria": [
+        "Given an employee associated with an existing employee record, when that employee requests their own record, then the portal shows that record's saved basic details."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-005",
+      "statement": "The Etisalat UAE HR portal shall prevent an employee from viewing another employee's record.",
+      "acceptance_criteria": [
+        "Given two different employees with separate records, when one employee requests the other employee's record, then the portal denies access and does not disclose that record's details."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-006",
+      "statement": "The Etisalat UAE HR portal shall prevent employees from creating employee records.",
+      "acceptance_criteria": [
+        "Given an employee attempting to create an employee record, when the employee submits a record creation request, then the portal denies the request and creates no record."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-007",
+      "statement": "The Etisalat UAE HR portal shall prevent employees from updating employee records.",
+      "acceptance_criteria": [
+        "Given an employee and their own existing record, when that employee submits a change to the record, then the portal denies the change and leaves the saved record unchanged.",
+        "Given an employee and another employee's existing record, when the first employee submits a change to the other record, then the portal denies the change and leaves the saved record unchanged."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-008",
+      "statement": "The Etisalat UAE HR portal shall retain basic identity details in an employee record.",
+      "acceptance_criteria": [
+        "Given basic identity details supplied by HR staff for an employee record, when HR staff save and subsequently view the record, then those identity details are present in the saved record."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-009",
+      "statement": "The Etisalat UAE HR portal shall retain basic contact details in an employee record.",
+      "acceptance_criteria": [
+        "Given basic contact details supplied by HR staff for an employee record, when HR staff save and subsequently view the record, then those contact details are present in the saved record."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-010",
+      "statement": "The Etisalat UAE HR portal shall retain basic job details in an employee record.",
+      "acceptance_criteria": [
+        "Given basic job details supplied by HR staff for an employee record, when HR staff save and subsequently view the record, then those job details are present in the saved record."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    },
+    {
+      "id": "REQ-011",
+      "statement": "The Etisalat UAE HR portal shall retain basic department details in an employee record.",
+      "acceptance_criteria": [
+        "Given basic department details supplied by HR staff for an employee record, when HR staff save and subsequently view the record, then those department details are present in the saved record."
+      ],
+      "source_references": [
+        {
+          "source_type": "user_story",
+          "source_id": "user_story",
+          "locator": "characters 0-16000"
+        }
+      ]
+    }
+  ]
+}
